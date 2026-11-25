@@ -1,0 +1,47 @@
+from pathlib import Path
+
+KNOWN_TOOLS = {
+    "alacritty", "btop", "dunst", "fastfetch", "feh", "fish", "foot",
+    "grim", "hyprland", "hyprlock", "hyprpaper", "i3", "kitty", "mako",
+    "neofetch", "nvim", "picom", "polybar", "ranger", "rofi", "slurp",
+    "sway", "swww", "tmux", "waybar", "wofi", "zellij", "zsh",
+}
+
+
+def extract_packages_from_files(files_dir: Path, mappings: list[dict]) -> list[str]:
+    detected: set[str] = set()
+
+    for item in mappings:
+        rel_source = item["source"].removeprefix("files/")
+        file_path = files_dir / rel_source
+        if not file_path.is_file():
+            continue
+
+        target_parts = Path(item["target"]).parts
+        if ".config" in target_parts:
+            idx = target_parts.index(".config")
+            if idx + 1 < len(target_parts):
+                app_dir = target_parts[idx + 1].lower()
+                if app_dir in KNOWN_TOOLS:
+                    detected.add(app_dir)
+
+        try:
+            content = file_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+
+        for raw_line in content.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith(("#", "//", ";")):
+                continue
+
+            if line.startswith(("exec-once", "exec ")) and "=" in line:
+                cmd_part = line.split("=", 1)[1].strip()
+                first_word = cmd_part.split()[0].lstrip("&|;") if cmd_part else ""
+                if first_word and first_word.isidentifier():
+                    detected.add(first_word)
+
+            tokens = {tok.strip(" ;&|()'\"") for tok in line.replace("=", " ").split()}
+            detected.update(tokens & KNOWN_TOOLS)
+
+    return sorted(detected)

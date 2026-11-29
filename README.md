@@ -1,66 +1,163 @@
-DM4L — Dotfile Manager 4 LinuxGerenciador transacional de perfis de dotfiles e instaladores de shell para Linux, escrito em Python 3 puro (sem dependências externas).O DM4L transforma a troca de configurações visuais e de terminal (ricing em Arch Linux, Hyprland, Sway, Kitty, Neovim, Bash/Zsh etc.) em uma operação previsível, auditável e reversível. Cada configuração é tratada como um perfil isolado descrito por um manifest.json, com simulação prévia (--dry-run), backup automático de arquivos conflitantes, gravação atômica de estado e restauração completa (rollback).[!NOTE]Aviso sobre o Uso de Inteligência ArtificialEste projeto foi desenvolvido como Trabalho Final da disciplina de Programação Estruturada (2026.2) do Curso de Graduação em Inteligência Artificial da Universidade Federal do Piauí (UFPI).Ferramentas de Inteligência Artificial generativa foram utilizadas como apoio durante o desenvolvimento para auxiliar na organização modular da arquitetura, revisão de tratamento de exceções, estruturação de casos de teste e revisão da documentação e redação técnica em inglês.Toda a concepção do problema, as regras de negócio, a integração dos módulos e a validação final foram conduzidas e verificadas pelo autor por meio de execução isolada no terminal (--home), testes manuais em repositórios reais e pela suíte de 24 testes automatizados (tests/test_dm4l.py).Principais FuncionalidadesPerfis declarativos em JSON: organize múltiplos setups (ex.: minimal para estudo, dev para programação) em pastas independentes dentro de profiles/.Planejamento antes da execução (--dry-run): classifica cada destino em free (livre), ours (já vinculado) ou conflict (arquivo do usuário) antes de alterar o disco.Backup automático e Rollback determinístico: arquivos reais conflitantes são movidos para ~/.local/share/dm4l/backups/<timestamp>/ e restaurados intactos ao rodar rollback. O programa nunca apaga arquivos reais do usuário — apenas links simbólicos registrados no state.json.Proteção contra Path Traversal: normalização manual de caminhos com pilha (list com append/pop) que bloqueia destinos fora do $HOME (como ~/../../etc/passwd).Gravação atômica de estado: persistência em state.json via arquivo temporário + os.replace(), evitando corrupção em interrupções abruptas.Comparação de perfis (diff): usa operações de conjuntos (- e &) para exibir destinos exclusivos e em comum entre dois perfis.Importação do GitHub (import-git): clona repositórios Git, remove o histórico .git, filtra ruídos (README.md, imagens), infere destinos (.config/, GNU Stow, XDG e dotfiles na raiz), detecta scripts (install.sh) e extrai pacotes referenciados.Auditoria estática de instaladores remotos (import-script): aceita URLs ou comandos curl -fsSL <url> | bash, baixa o script sem executar, analisa riscos (sudo, rm -rf, chsh, systemctl, pipes aninhados), detecta pacotes e arquivos tocados, e só executa com confirmação explícita (--run-script) após backup preventivo.Detecção de pacotes agnóstica à distro: verifica binários no $PATH via shutil.which(), com instalação opcional via pacman ou apt-get (--install-packages).Modo seguro para testes (--home): permite simular qualquer operação em um diretório temporário (ex.: /tmp/teste_dm4l) sem tocar no $HOME real.RequisitosSistema Operacional: Linux (POSIX com suporte a symlinks).Python: 3.10 ou superior.Dependências Python: Nenhuma (requirements.txt vazio — apenas biblioteca padrão).Opcional: git instalado apenas para usar o comando import-git.Estrutura do Projetodm4l/
-├── README.md
-├── requirements.txt          # Sem dependências externas
+DM4L — Dotfile Manager 4 Linux
+
+Gerenciador modular de perfis de dotfiles (personalizações/rices para Linux) desenvolvido em Python 3 utilizando apenas a biblioteca padrão.
+
+Projeto final da disciplina de Programação Estruturada (Semestre 2026.2) do curso de Graduação em Inteligência Artificial da Universidade Federal do Piauí (UFPI).
+
+Sobre o Projeto
+
+Personalizar ambientes Linux envolve organizar dezenas de arquivos de configuração (como ~/.bashrc, ~/.gitconfig, ~/.config/kitty/kitty.conf e ~/.config/hypr/hyprland.conf) espalhados pelo sistema. Ao coletar diferentes rices de repositórios públicos no GitHub, cada projeto segue uma organização própria de pastas e raramente informa de maneira estruturada quais ferramentas do sistema são necessárias.
+
+O DM4L resolve esse problema funcionando como um organizador local de perfis: ele importa repositórios Git para pastas isoladas, infere automaticamente os caminhos de destino no padrão Linux/XDG, detecta de forma estática os pacotes referenciados nos arquivos e valida toda a estrutura em um arquivo manifest.json.
+
+Escopo desta entrega: Por decisão de projeto, o DM4L não modifica o diretório $HOME real do usuário, não cria links simbólicos no sistema e não instala pacotes automaticamente. Todo o gerenciamento ocorre de forma segura dentro da pasta de perfis (./profiles por padrão).
+
+Funcionalidades
+
+Importação via Git (import-git): realiza clone raso (--depth 1), remove os metadados .git, mapeia os arquivos encontrados e gera um manifest.json validado. Em caso de falha no clone ou repositório vazio, remove automaticamente a pasta parcial.
+
+Inferência automática de destinos: reconhece cinco padrões comuns de repositórios de dotfiles (.config/ ou config/, estilo GNU Stow, 21 pastas de aplicativos XDG, 10 dotfiles raiz sem ponto inicial e fallback em ~/), deduplicando destinos repetidos e ignorando symlinks internos.
+
+Detecção estática de pacotes: analisa os caminhos de destino e o conteúdo dos arquivos (ignorando comentários com #, // e ;) para identificar ferramentas Linux conhecidas (hyprland, waybar, kitty, nvim, rofi, dunst, entre outras) e comandos em diretivas exec / exec-once.
+
+Validação de perfis e manifestos: impede nomes inválidos ou tentativas de path traversal (., .., /, \), valida a sintaxe JSON, verifica a existência física de todos os arquivos de origem e rejeita destinos duplicados.
+
+Duas formas de uso: subcomandos diretos via linha de comando (argparse) ou menu interativo no terminal.
+
+Estrutura do Repositório
+
+.
 ├── dm4l/
-│   ├── __init__.py           # Metadados do pacote
-│   ├── __main__.py           # Entrada para `python -m dm4l`
-│   ├── errors.py             # Exceções próprias (Dm4lError)
-│   ├── paths.py              # Pilha de normalização e confinamento ao HOME
-│   ├── manifest.py           # Leitura e validação de manifest.json
-│   ├── state.py              # Persistência atômica de state.json
-│   ├── backup.py             # Backup por timestamp e restauração
-│   ├── engine.py             # Núcleo: build_plan, classify, activate, diff, rollback
-│   ├── packages.py           # Extração de pacotes e checagem via shutil.which()
-│   ├── importer.py           # Importação de repositórios Git e scripts remotos
-│   ├── script_auditor.py     # Download e auditoria estática de scripts shell
-│   └── cli.py                # CLI (argparse) e menu interativo
-├── profiles/                 # Perfis simulados (sem dados pessoais)
-│   ├── minimal/
-│   └── dev/
-└── tests/
-    ├── test_dm4l.py          # 24 testes automatizados offline
-    ├── benchmark.py          # Medição de desempenho apply vs. rollback
-    └── test_results.csv      # Relatório gerado pela suíte de testes
-Início RápidoClone o repositório e teste primeiro em um diretório temporário para conhecer o fluxo com segurança total:git clone https://github.com/<seu-usuario>/dm4l.git
-cd dm4l
+│   ├── __init__.py      # Versão do pacote (0.3.0)
+│   ├── __main__.py      # Ponto de entrada para `python -m dm4l`
+│   ├── cli.py           # Parser de subcomandos e menu interativo
+│   ├── erro.py          # Hierarquia de exceções próprias (Dm4lError)
+│   ├── importer.py      # Clone Git, inferência de nomes/destinos e criação do perfil
+│   ├── manifest.py      # Listagem, carregamento, validação e exclusão de perfis
+│   └── pacotes.py       # Detecção léxica estática de ferramentas/pacotes
+├── tests/
+│   ├── test_dm4l.py     # Suíte com 22 testes automatizados 100% offline
+│   └── test_results.csv # Evidências geradas automaticamente pela suíte de testes
+├── profiles/            # Pasta padrão onde os perfis locais são armazenados
+└── README.md
 
-# Cria um HOME simulado com um .bashrc preexistente
-mkdir -p /tmp/demo_dm4l
-echo "meu bashrc original" > /tmp/demo_dm4l/.bashrc
 
-# Abre o menu interativo apontando para o HOME de teste
-python -m dm4l --home /tmp/demo_dm4l
-Exemplos via Linha de Comando (CLI)# 1. Listar perfis disponíveis (use --details para ver arquivos e pacotes)
+Requisitos
+
+Python 3.10 ou superior (não requer nenhuma biblioteca externa; utiliza apenas a biblioteca padrão).
+
+Git instalado no sistema (PATH), necessário apenas ao executar o comando import-git.
+
+Como Executar
+
+A partir da raiz do projeto, execute o pacote como módulo Python:
+
+Menu interativo
+
+python -m dm4l
+# ou explicitamente:
+python -m dm4l menu
+
+
+O menu oferece as seguintes opções:
+
+Listar perfis
+
+Ver detalhes dos perfis (arquivos mapeados e pacotes detectados)
+
+Importar dotfile do Git
+
+Excluir perfil
+
+Sair
+
+Subcomandos CLI
+
+# Listar nomes dos perfis disponíveis
 python -m dm4l list
+
+# Listar perfis com arquivos mapeados e pacotes detectados
 python -m dm4l list --details
+# ou: python -m dm4l list -d
 
-# 2. Simular aplicação sem alterar o disco (--dry-run)
-python -m dm4l --home /tmp/demo_dm4l apply dev --dry-run
+# Importar um repositório Git como novo perfil (nome automático ou personalizado)
+python -m dm4l import-git https://github.com/usuario/dotfiles.git
+python -m dm4l import-git https://github.com/usuario/dotfiles.git --name meu-rice
 
-# 3. Aplicar perfil com backup automático de arquivos conflitantes
-python -m dm4l --home /tmp/demo_dm4l apply dev
+# Excluir um perfil salvo
+python -m dm4l delete meu-rice
 
-# 4. Verificar perfil ativo e integridade dos links simbólicos
-python -m dm4l --home /tmp/demo_dm4l status
+# Usar uma pasta de perfis diferente de ./profiles
+python -m dm4l --profiles-dir ./meus_perfis list
 
-# 5. Comparar dois perfis
-python -m dm4l --home /tmp/demo_dm4l diff minimal dev
 
-# 6. Importar dotfiles de um repositório GitHub
-python -m dm4l import-git https://github.com/usuario/dotfiles.git --name meu_rice
+Formato do manifest.json
 
-# 7. Baixar e auditar um instalador remoto sem executá-lo
-python -m dm4l import-script "curl -fsSL https://exemplo.dev/install.sh | bash" --name meu_shell
+Cada perfil fica isolado em profiles/<nome>/ com seus arquivos dentro de files/ e um manifesto validado no seguinte formato:
 
-# 8. Desfazer tudo e restaurar o .bashrc original
-python -m dm4l --home /tmp/demo_dm4l rollback
-cat /tmp/demo_dm4l/.bashrc
-Referência de Subcomandos e FlagsComando / FlagDescriçãopython -m dm4l ou menuAbre o menu interativo no terminallist [--details]Lista os perfis disponíveis (ou exibe arquivos e pacotes com --details)apply <perfil> [--dry-run]Aplica (ou simula) um perfil criando backups e symlinks--install-packages (no apply)Instala pacotes ausentes via pacman/apt-get (desativado por padrão)--run-script (no apply)Executa o install_script do perfil após backup preventivo (desativado por padrão)statusMostra o perfil ativo e identifica eventuais links quebradosdiff <perfil_a> <perfil_b>Exibe arquivos exclusivos de cada perfil e arquivos em comumrollbackRemove os links criados pelo DM4L e restaura os arquivos do backupimport-git <url> [--name <nome>]Clona um repositório Git e gera o manifest.json automaticamenteimport-script "<cmd|url>" [--name <nome>]Baixa e audita estaticamente um script remoto de instalação--home <caminho> (flag global)Redireciona todas as operações para um diretório HOME alternativo--profiles-dir <caminho> (flag global)Define uma pasta alternativa de perfisTestes Automatizados e BenchmarkOs perfis incluídos em profiles/ (minimal e dev) são dados simulados sem credenciais ou informações pessoais. Toda a suíte roda 100% offline em pastas temporárias (tempfile.mkdtemp).# Rodar os 24 testes e gerar tests/test_results.csv
+{
+  "name": "dev",
+  "description": "Ambiente de desenvolvimento simulado para testes",
+  "packages": ["kitty", "nvim", "waybar"],
+  "files": [
+    {"source": "files/bashrc", "target": "~/.bashrc"},
+    {"source": "files/kitty.conf", "target": "~/.config/kitty/kitty.conf"},
+    {"source": "files/gitconfig", "target": "~/.gitconfig"},
+    {"source": "files/init.vim", "target": "~/.config/nvim/init.vim"}
+  ]
+}
+
+
+Testes Automatizados
+
+O projeto conta com uma suíte de 22 testes unitários automatizados e 100% offline em tests/test_dm4l.py, utilizando diretórios temporários (tempfile), perfis simulados anonimizados (minimal e dev) e simulação local de chamadas Git (unittest.mock).
+
+Categorias cobertas:
+
+Normal (4 testes): listagem ordenada, leitura/resumo de manifestos, exclusão isolada e subcomandos CLI.
+
+Limite (4 testes): pastas ausentes/vazias, itens sem manifesto ignorados, remoção de espaços em nomes e deduplicação de destinos/symlinks.
+
+Inválido (6 testes): perfis inexistentes, nomes com path traversal, JSON malformado, campos obrigatórios ausentes, arquivos de origem inexistentes, destinos duplicados e código de saída 1 na CLI.
+
+Importer (6 testes): inferência de nomes e 7 padrões de destino, importação completa simulada, bloqueio de duplicatas, limpeza automática em falhas e ausência do binário git.
+
+Pacotes e Menu (2 testes): extração léxica ignorando comentários (#, //, ;) e fluxo completo do menu interativo com recuperação de erros.
+
+Para rodar os testes e gerar/atualizar o relatório de evidências em tests/test_results.csv:
+
 python tests/test_dm4l.py
 
-# Ou rodar via descoberta padrão do unittest
+
+Ou via unittest:
+
 python -m unittest discover -s tests -v
 
-# Rodar o benchmark de desempenho (5 execuções por tamanho)
-python tests/benchmark.py
-Resultados ObtidosSuíte de testes: 24 / 24 testes aprovados (0,057 s) cobrindo cenários normais (3), limite (5), entradas inválidas (7), ciclo completo de rollback (1) e extensões de importação/auditoria (8).Teste com repositório público real: a importação de greed-d/.dotfiles.git mapeou automaticamente 277 arquivos de configuração em um único comando.Benchmark de escalabilidade linear $O(N)$ (tests/benchmark.py):Tamanho do PerfilApply Médio (ms)Rollback Médio (ms)Ciclo Completo (ms)5 arquivos2,30,62,925 arquivos5,91,06,950 arquivos10,21,611,8100 arquivos25,93,329,2277 arquivos71,48,279,6Limitações ConhecidasLinux/POSIX apenas: depende da semântica de links simbólicos POSIX e da convenção $HOME/~/.config/ (sem suporte nativo ao Windows).Dependência do state.json: se o usuário apagar ~/.local/share/dm4l/state.json manualmente, o DM4L perde o rastreamento de posse dos links anteriores e passa a tratá-los conservadoramente como conflitos (movendo-os para backup sem apagar nada).Scripts de terceiros (--run-script): embora recebam auditoria estática e backup preventivo, alterações internas feitas por scripts Bash externos não são revertidas automaticamente pelo rollback de symlinks.
+
+Limitações Conhecidas
+
+Não aplica os arquivos ao $HOME real nem executa instalação de pacotes do sistema operacional (fora do escopo desta entrega).
+
+Na importação via Git, arquivos auxiliares do repositório (como README.md) também são incluídos no mapeamento padrão (~/README.md) por ainda não haver filtro de exclusão de documentação/imagens.
+
+A detecção de pacotes baseia-se em um conjunto fixo de 28 ferramentas comuns e em comandos de exec / exec-once, sem consultar o gerenciador de pacotes da distribuição.
+
+Aviso sobre o Uso de Inteligência Artificial
+
+Em conformidade com as diretrizes de autoria e transparência da disciplina de Programação Estruturada, informo que ferramentas de Inteligência Artificial generativa foram utilizadas como apoio durante o desenvolvimento deste projeto nas seguintes frentes:
+
+Apoio na organização modular do código e revisão de casos de borda no tratamento de erros;
+
+Adaptação e ampliação da suíte de testes unitários offline (tests/test_dm4l.py);
+
+Revisão da escrita acadêmica em inglês do resumo expandido no padrão SBC e elaboração inicial deste README.md.
+
+A concepção do problema, a delimitação do escopo, as decisões de arquitetura, a integração final do código e a verificação de todos os resultados foram realizadas e validadas pelo autor por meio de revisão manual, execução local da CLI e aprovação integral na suíte de testes automatizados.
+
+Autor
+
+Rafael Carvalho dos Santos
+
+Curso de Graduação em Inteligência Artificial — Universidade Federal do Piauí (UFPI)
+
+Contato: rafael.dos.rd@ufpi.edu.br

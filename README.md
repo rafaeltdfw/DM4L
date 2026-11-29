@@ -2,7 +2,7 @@ DM4L — Dotfile Manager 4 Linux
 
 Gerenciador modular de perfis de dotfiles (personalizações/rices para Linux) desenvolvido em Python 3 utilizando apenas a biblioteca padrão.
 
-Projeto final da disciplina de Programação Estruturada (Semestre 2026.2) do curso de Graduação em Inteligência Artificial da Universidade Federal do Piauí (UFPI).
+Projeto final da disciplina de Programação Estruturada (Semestre 2026.2) do bacharelado em Inteligência Artificial da Universidade Federal do Piauí (UFPI).
 
 Sobre o Projeto
 
@@ -21,26 +21,6 @@ Inferência automática de destinos: reconhece cinco padrões comuns de reposit�
 Detecção estática de pacotes: analisa os caminhos de destino e o conteúdo dos arquivos (ignorando comentários com #, // e ;) para identificar ferramentas Linux conhecidas (hyprland, waybar, kitty, nvim, rofi, dunst, entre outras) e comandos em diretivas exec / exec-once.
 
 Validação de perfis e manifestos: impede nomes inválidos ou tentativas de path traversal (., .., /, \), valida a sintaxe JSON, verifica a existência física de todos os arquivos de origem e rejeita destinos duplicados.
-
-Duas formas de uso: subcomandos diretos via linha de comando (argparse) ou menu interativo no terminal.
-
-Estrutura do Repositório
-
-.
-├── dm4l/
-│   ├── __init__.py      # Versão do pacote (0.3.0)
-│   ├── __main__.py      # Ponto de entrada para `python -m dm4l`
-│   ├── cli.py           # Parser de subcomandos e menu interativo
-│   ├── erro.py          # Hierarquia de exceções próprias (Dm4lError)
-│   ├── importer.py      # Clone Git, inferência de nomes/destinos e criação do perfil
-│   ├── manifest.py      # Listagem, carregamento, validação e exclusão de perfis
-│   └── pacotes.py       # Detecção léxica estática de ferramentas/pacotes
-├── tests/
-│   ├── test_dm4l.py     # Suíte com 22 testes automatizados 100% offline
-│   └── test_results.csv # Evidências geradas automaticamente pela suíte de testes
-├── profiles/            # Pasta padrão onde os perfis locais são armazenados
-└── README.md
-
 
 Requisitos
 
@@ -158,6 +138,6 @@ Autor
 
 Rafael Carvalho dos Santos
 
-Curso de Graduação em Inteligência Artificial — Universidade Federal do Piauí (UFPI)
+bacharelado em Inteligência Artificial — Universidade Federal do Piauí (UFPI)
 
 Contato: rafael.dos.rd@ufpi.edu.br

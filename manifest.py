@@ -24,10 +24,11 @@ def list_profiles(profiles_dir: Path) -> list[str]:
 
 
 def load_manifest(profiles_dir: Path, name: str) -> dict:
-    profile_dir = profiles_dir / name
+    clean_name = validate_profile_name(name)
+    profile_dir = profiles_dir / clean_name
     manifest_path = profile_dir / MANIFEST_NAME
     if not manifest_path.is_file():
-        raise ProfileNotFoundError(f"perfil '{name}' não encontrado")
+        raise ProfileNotFoundError(f"perfil '{clean_name}' não encontrado")
 
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))

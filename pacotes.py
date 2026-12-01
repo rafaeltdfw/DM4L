@@ -7,7 +7,7 @@ KNOWN_TOOLS = {
     "sway", "swww", "tmux", "waybar", "wofi", "zellij", "zsh",
 }
 
-
+# olha os arquivos, ve o destino deles e detecta a ferramenta
 def extract_packages_from_files(files_dir: Path, mappings: list[dict]) -> list[str]:
     detected: set[str] = set()
 

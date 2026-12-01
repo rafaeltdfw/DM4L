@@ -6,6 +6,7 @@ from .erro import ManifestError, ProfileNotFoundError
 MANIFEST_NAME = "manifest.json"
 
 
+#limpa o nome do perfil para evitar erros
 def validate_profile_name(name: str) -> str:
     clean = name.strip()
     if not clean or "/" in clean or "\\" in clean or clean in (".", ".."):
@@ -13,6 +14,7 @@ def validate_profile_name(name: str) -> str:
     return clean
 
 
+# lista os perfis com json
 def list_profiles(profiles_dir: Path) -> list[str]:
     if not profiles_dir.is_dir():
         return []
@@ -23,12 +25,12 @@ def list_profiles(profiles_dir: Path) -> list[str]:
     )
 
 
+# pega json e devolve como dicionario
 def load_manifest(profiles_dir: Path, name: str) -> dict:
-    clean_name = validate_profile_name(name)
-    profile_dir = profiles_dir / clean_name
+    profile_dir = profiles_dir / name
     manifest_path = profile_dir / MANIFEST_NAME
     if not manifest_path.is_file():
-        raise ProfileNotFoundError(f"perfil '{clean_name}' não encontrado")
+        raise ProfileNotFoundError(f"perfil '{name}' não encontrado")
 
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -38,11 +40,11 @@ def load_manifest(profiles_dir: Path, name: str) -> dict:
     validate_manifest(data, profile_dir)
     return data
 
-
+# reune os manifest ja validados de todos os perfis
 def get_profiles_summary(profiles_dir: Path) -> list[dict]:
     return [load_manifest(profiles_dir, name) for name in list_profiles(profiles_dir)]
 
-
+# deleta um perfil
 def delete_profile(profiles_dir: Path, name: str) -> None:
     clean_name = validate_profile_name(name)
     profile_dir = profiles_dir / clean_name
@@ -50,7 +52,7 @@ def delete_profile(profiles_dir: Path, name: str) -> None:
         raise ProfileNotFoundError(f"perfil '{clean_name}' não encontrado")
     shutil.rmtree(profile_dir)
 
-
+#validar um perfil e ve se ta tudo certo com o conteudo e pasta
 def validate_manifest(data, profile_dir: Path) -> None:
     if not isinstance(data, dict):
         raise ManifestError("o manifesto deve ser um objeto JSON")

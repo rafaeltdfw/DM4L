@@ -1,6 +1,8 @@
+#procurar e modificar pastas e caminhos
 import sys
 from pathlib import Path
 
+#rodar vscode
 if __package__ in (None, ""):
     _pkg_dir = Path(__file__).resolve().parent
     sys.path.insert(0, str(_pkg_dir.parent))

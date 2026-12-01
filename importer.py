@@ -1,17 +1,12 @@
 import json
-import shutil
-import subprocess
+import shutil  # utilitario alto nivel - git
+import subprocess # rodar comando do os
 from pathlib import Path
 from .erro import ImportRepoError
 from .manifest import MANIFEST_NAME, validate_manifest, validate_profile_name
 from .pacotes import extract_packages_from_files
 
-IGNORED_DIRS = {
-    ".git", ".github", "screenshots", "screenshot",
-    "assets", "wallpapers", "docs", "__pycache__",
-}
-IGNORED_FILES = {"readme.md", "readme", "license", "license.md", ".gitignore", ".gitmodules"}
-IGNORED_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".md"}
+# convencao para saber posicao na pasta do sistema automaticamente
 ROOT_DOTFILES = {
     "bashrc", "bash_profile", "zshrc", "zprofile", "vimrc",
     "gitconfig", "xinitrc", "xprofile", "profile", "tmux.conf",
@@ -23,6 +18,7 @@ XDG_CONFIG_DIRS = {
 }
 
 
+# gera nome do perfil
 def infer_profile_name(repo_url: str) -> str:
     cleaned = repo_url.rstrip("/").removesuffix(".git")
     parts = [p for p in cleaned.split("/") if p]
@@ -38,14 +34,8 @@ def infer_profile_name(repo_url: str) -> str:
     return safe
 
 
-def infer_target(rel_parts: tuple[str, ...]) -> str | None:
-    if any(part in IGNORED_DIRS for part in rel_parts[:-1]):
-        return None
-
-    lower_name = rel_parts[-1].lower()
-    if lower_name in IGNORED_FILES or Path(lower_name).suffix in IGNORED_EXTS:
-        return None
-
+# onde cada arquivo deve ir, ele procura o diretorio na pasta do perfil e ja adota o config/ como destino no home do pc -> aqui e no de baixo
+def infer_target(rel_parts: tuple[str, ...]) -> str:
     first = rel_parts[0]
     if first in (".config", "config") and len(rel_parts) >= 2:
         return f"~/.config/{'/'.join(rel_parts[1:])}"
@@ -53,13 +43,12 @@ def infer_target(rel_parts: tuple[str, ...]) -> str | None:
         return f"~/{'/'.join(rel_parts[1:])}"
     if first in XDG_CONFIG_DIRS and len(rel_parts) >= 2:
         return f"~/.config/{'/'.join(rel_parts)}"
-    if len(rel_parts) == 1 and first.startswith("."):
-        return f"~/{first}"
-    if len(rel_parts) == 1 and lower_name in ROOT_DOTFILES:
+    if len(rel_parts) == 1 and not first.startswith(".") and first.lower() in ROOT_DOTFILES:
         return f"~/.{first}"
-    return None
+    return f"~/{'/'.join(rel_parts)}"
 
 
+# percorre perfil e monta lista de configuraçao e para onde ela vai
 def discover_mappings(files_dir: Path) -> list[dict[str, str]]:
     mappings: list[dict[str, str]] = []
     seen_targets: set[str] = set()
@@ -69,14 +58,14 @@ def discover_mappings(files_dir: Path) -> list[dict[str, str]]:
             continue
         rel_path = path.relative_to(files_dir)
         target = infer_target(rel_path.parts)
-        if target is None or target in seen_targets:
+        if target in seen_targets:
             continue
         seen_targets.add(target)
         mappings.append({"source": f"files/{rel_path.as_posix()}", "target": target})
 
     return mappings
 
-
+# importar do git com rollback e dicionario, primeiro verifica e ve o nome
 def import_from_git(repo_url: str, profiles_dir: Path, name: str | None = None) -> dict:
     if shutil.which("git") is None:
         raise ImportRepoError("o comando 'git' não está disponível no sistema")
@@ -98,7 +87,7 @@ def import_from_git(repo_url: str, profiles_dir: Path, name: str | None = None) 
 
         mappings = discover_mappings(files_dir)
         if not mappings:
-            raise ImportRepoError("nenhum dotfile reconhecível foi encontrado no repositório")
+            raise ImportRepoError("nenhum arquivo foi encontrado no repositório")
 
         manifest_data = {
             "name": profile_name,

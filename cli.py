@@ -1,4 +1,4 @@
-import argparse
+import argparse # modulo de linha de comando
 import sys
 from pathlib import Path
 
@@ -11,9 +11,9 @@ from .erro import Dm4lError
 from .importer import import_from_git
 from .manifest import delete_profile, get_profiles_summary, list_profiles
 
-DEFAULT_PROFILES = Path.cwd() / "profiles"
+DEFAULT_PROFILES = Path.cwd() / "profiles" # salva tudo na pasta profiles
 
-
+# definir argumentos para ser usados no terminal
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dm4l",
@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("menu", help="abre o modo interativo no terminal")
     return parser
 
-
+# lê os argumentos
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -50,6 +50,7 @@ def main(argv=None) -> int:
         return 1
 
 
+# mostra perfil disponivel
 def _print_profiles(profiles_dir: Path, details: bool) -> None:
     if not details:
         names = list_profiles(profiles_dir)
@@ -71,6 +72,7 @@ def _print_profiles(profiles_dir: Path, details: bool) -> None:
             print(f"  {item['target']}  <-  {item['source']}")
 
 
+# proprio nome diz, menu
 def _interactive_menu(profiles_dir: Path) -> int:
     while True:
         print("\n== DM4L ==")
@@ -106,6 +108,7 @@ def _interactive_menu(profiles_dir: Path) -> int:
             print(f"Erro: {exc}")
 
 
+# gerencia comando fora do menu
 def _dispatch(args) -> int:
     if args.command == "list":
         _print_profiles(args.profiles_dir, args.details)
